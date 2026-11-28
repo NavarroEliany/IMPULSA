@@ -50,6 +50,9 @@ async def pedir(metodo: str, ruta: str, token: Optional[str] = None, *, params: 
             raise HTTPException(401, "Tu sesión venció. Inicia sesión de nuevo.")
         if "banned" in str(msg).lower():
             raise HTTPException(403, "Tu cuenta está suspendida. Escríbenos si crees que es un error.")
+        if "rate limit" in str(msg).lower() or r.status_code == 429:
+            raise HTTPException(429, "Ya se enviaron varios correos en la última hora. Supabase permite pocos por hora "
+                                     "con su servidor gratuito: espera un rato e inténtalo de nuevo.")
         if "Invalid login credentials" in str(msg):
             raise HTTPException(400, "Correo o contraseña incorrectos")
         raise HTTPException(r.status_code if r.status_code in (400, 403, 404, 409, 422) else 502, str(msg))
