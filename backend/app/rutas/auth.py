@@ -50,6 +50,11 @@ class NuevaClave(BaseModel):
     password: str = Field(min_length=8)
 
 
+class Restablecer(BaseModel):
+    access_token: str
+    password: str
+
+
 class Perfil(BaseModel):
     nombre: Optional[str] = None
     apellido: Optional[str] = None
@@ -111,7 +116,7 @@ async def recuperar(d: Recuperar):
     if email.endswith("@impulsa.demo"):
         return {"ok": True, "demo": True}
     # Supabase responde igual exista o no la cuenta, así nadie puede averiguar qué correos están registrados.
-    await sb.pedir("POST", "/auth/v1/recover", json_={"email": email})
+    await sb.pedir("POST", "/auth/v1/recover", json_={"email": email})  # el enlace vuelve al Site URL (la página en Render)
     return {"ok": True}
 
 
@@ -126,6 +131,21 @@ async def nueva_clave(d: NuevaClave):
         raise
     token = s["access_token"]
     await sb.pedir("PUT", "/auth/v1/user", token, json_={"password": d.password})
+    return await _entrar(email, d.password)
+
+
+@r.post("/restablecer", summary="Crear la contraseña nueva con el enlace que llegó al correo")
+async def restablecer(d: Restablecer):
+    if len(d.password) < 8:
+        raise HTTPException(400, "La contraseña debe tener mínimo 8 caracteres")
+    try:
+        u = await sb.pedir("GET", "/auth/v1/user", d.access_token)
+    except HTTPException:
+        raise HTTPException(400, "El enlace del correo ya se usó o venció. Pide uno nuevo.")
+    email = (u.get("email") or "").lower()
+    if email in DEMO_COMPARTIDAS:
+        raise HTTPException(403, "Las cuentas de demostración no cambian su contraseña.")
+    await sb.pedir("PUT", "/auth/v1/user", d.access_token, json_={"password": d.password})
     return await _entrar(email, d.password)
 
 

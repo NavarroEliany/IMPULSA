@@ -150,16 +150,18 @@ ruta('/recuperar', async (_, q) => {
   if (!paso2) return `<div class="auth">${lado}
   <form class="forma" data-f="recuperar" style="max-width:640px">
     <a class="row g8 peq neg sua" href="#/entrar">${ic('back')}Volver a iniciar sesión</a>
-    <div class="col g10"><h1 class="d2">Recupera tu contraseña</h1><p class="sua" style="font-size:16px">Escribe el correo con el que te registraste. Te enviamos un código de 6 dígitos para crear una contraseña nueva.</p></div>
+    <div class="col g10"><h1 class="d2">Recupera tu contraseña</h1><p class="sua" style="font-size:16px">Escribe el correo con el que te registraste. Te enviamos un correo para crear una contraseña nueva.</p></div>
+    ${q.get('vencido') ? '<div class="error">El enlace del correo ya se usó o venció. Pide uno nuevo.</div>' : ''}
     ${campo('Correo electrónico', 'email', email, { tipo: 'email', req: 1, auto: 'email', ph: 'tucorreo@ejemplo.com' })}
     <div data-error></div>
-    <button class="btn btn-p btn-b">Enviarme el código</button>
+    <button class="btn btn-p btn-b">Enviarme el correo</button>
     <p class="centro sua peq">Las cuentas de demostración no usan este paso.</p>
   </form></div>`;
   return `<div class="auth">${lado}
   <form class="forma" data-f="nuevaClave" style="max-width:640px">
     <a class="row g8 peq neg sua" href="#/recuperar?email=${encodeURIComponent(email)}">${ic('back')}Pedir otro código</a>
-    <div class="col g10"><h1 class="d2">Revisa tu correo</h1><p class="sua" style="font-size:16px">Enviamos un código a <b style="color:var(--ink)">${esc(email)}</b>. Si no lo ves, mira en la carpeta de spam. Vence en una hora.</p></div>
+    <div class="col g10"><h1 class="d2">Revisa tu correo</h1><p class="sua" style="font-size:16px">Enviamos un correo a <b style="color:var(--ink)">${esc(email)}</b>. Si no lo ves, mira en la carpeta de spam. Vence en una hora.</p>
+      <p class="sua" style="font-size:15px"><b style="color:var(--ink)">Si trae un enlace</b> («Reset password»), ábrelo en este mismo navegador: te trae de vuelta aquí para crear la contraseña nueva. <b style="color:var(--ink)">Si trae un código</b>, escríbelo abajo.</p></div>
     <input type="hidden" name="email" value="${esc(email)}">
     ${campo('Código de 6 dígitos', 'codigo', '', { req: 1, modo: 'numeric', ph: '123456', auto: 'one-time-code', minlength: 6 })}
     ${campo('Contraseña nueva', 'password', '', { tipo: 'password', req: 1, minlength: 8, auto: 'new-password', ph: 'Mínimo 8 caracteres' })}
@@ -171,12 +173,39 @@ ruta('/recuperar', async (_, q) => {
 formularios.recuperar = async (f, d) => {
   const r = await api('/auth/recuperar', { metodo: 'POST', cuerpo: { email: d.email } });
   if (r.demo) throw new Error('Las cuentas de demostración entran con el botón de la pantalla anterior.');
-  avisar('Si el correo está registrado, el código va en camino');
+  avisar('Si el correo está registrado, el mensaje va en camino');
   ir('#/recuperar?paso=2&email=' + encodeURIComponent(d.email.trim()));
 };
 formularios.nuevaClave = async (f, d) => {
   if (d.password !== d.password2) throw new Error('Las contraseñas no coinciden');
   await entrar('/auth/nueva-clave', { email: d.email, codigo: d.codigo.trim(), password: d.password });
+  avisar('Contraseña cambiada. Bienvenido de nuevo');
+  ir(destino());
+};
+
+// ---------- crear la contraseña nueva desde el enlace del correo
+ruta('/restablecer', async () => {
+  let token = null;
+  try { token = sessionStorage.getItem('impulsa_recuperacion'); } catch { /* modo privado */ }
+  if (!token) return ir('#/recuperar?vencido=1');
+  const lado = ladoFoto('“Se me olvidó la clave y en un minuto ya estaba de vuelta.”', 'Camila R. · clienta de Impulsa');
+  return `<div class="auth">${lado}
+  <form class="forma" data-f="restablecer" style="max-width:640px">
+    <div class="col g10"><h1 class="d2">Crea tu contraseña nueva</h1><p class="sua" style="font-size:16px">Debe tener mínimo 8 caracteres. Al guardarla entras de una vez.</p></div>
+    ${campo('Contraseña nueva', 'password', '', { tipo: 'password', req: 1, minlength: 8, auto: 'new-password', ph: 'Mínimo 8 caracteres' })}
+    ${campo('Repite la contraseña', 'password2', '', { tipo: 'password', req: 1, minlength: 8, auto: 'new-password', ph: '••••••••' })}
+    <div data-error></div>
+    <button class="btn btn-p btn-b">Guardar contraseña y entrar</button>
+  </form></div>`;
+});
+formularios.restablecer = async (f, d) => {
+  if ((d.password || '').length < 8) throw new Error('La contraseña debe tener mínimo 8 caracteres');
+  if (d.password !== d.password2) throw new Error('Las contraseñas no coinciden');
+  let token = null;
+  try { token = sessionStorage.getItem('impulsa_recuperacion'); } catch { /* modo privado */ }
+  if (!token) { ir('#/recuperar?vencido=1'); return; }
+  await entrar('/auth/restablecer', { access_token: token, password: d.password });
+  try { sessionStorage.removeItem('impulsa_recuperacion'); } catch { /* modo privado */ }
   avisar('Contraseña cambiada. Bienvenido de nuevo');
   ir(destino());
 };

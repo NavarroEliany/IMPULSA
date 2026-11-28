@@ -32,7 +32,23 @@ export function navApp(q = '') {
 export const conNav = (html, q) => (estado.yo ? navApp(q) : navPublica()) + html;
 
 // ---------- enrutador
+// El enlace "Reset password" del correo de Supabase vuelve a la página con la sesión en el hash
+// (#access_token=…&type=recovery) o con un error (#error=…). Se traduce a una ruta de la app.
+function enlaceDeCorreo() {
+  const h = location.hash.slice(1);
+  if (!/(^|&)(access_token|error)=/.test(h)) return false;
+  const p = new URLSearchParams(h);
+  if (p.get('access_token') && p.get('type') === 'recovery') {
+    try { sessionStorage.setItem('impulsa_recuperacion', p.get('access_token')); } catch { /* modo privado */ }
+    history.replaceState(null, '', location.pathname + '#/restablecer');
+  } else if (p.get('error')) {
+    history.replaceState(null, '', location.pathname + '#/recuperar?vencido=1');
+  } else return false;
+  return true;
+}
+
 async function pintar() {
+  enlaceDeCorreo();
   cerrarCapa();
   const [camino, consulta = ''] = (location.hash.slice(1) || '/').split('?');
   const q = new URLSearchParams(consulta);
