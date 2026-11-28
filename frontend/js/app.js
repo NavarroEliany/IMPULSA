@@ -157,3 +157,15 @@ formularios.clave = async (f, d) => {
   f.reset();
   avisar('Contraseña cambiada. La próxima vez entra con la nueva.');
 };
+
+// Ojito de los campos de contraseña: muestra u oculta lo escrito.
+acciones['ver-clave'] = el => {
+  const input = el.parentElement.querySelector('input');
+  const ver = input.type === 'password';
+  input.type = ver ? 'text' : 'password';
+  el.innerHTML = ic(ver ? 'eyeoff' : 'eye');
+  el.setAttribute('aria-pressed', String(ver));
+  const t = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
+  el.setAttribute('aria-label', t); el.title = t;
+  input.focus();
+};

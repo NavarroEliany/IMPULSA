@@ -19,7 +19,7 @@ const L = {
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', ig: '<rect width="20" height="20" x="2" y="2" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
   tt: '<path d="M9 12a4 4 0 1 0 4 4V2a5 5 0 0 0 5 5"/>', fb: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
   trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-  up: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  up: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.4 3.4M6.6 6.6A17.3 17.3 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5"/>',
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -154,7 +154,13 @@ export const vacio = (emoji, titulo, texto, boton = '') => `<div class="vacio ca
 export const campo = (etq, nombre, valor = '', o = {}) => `<div class="campo"><label>${etq}${o.req ? ' <b>*</b>' : ''}</label>
   ${o.area ? `<textarea name="${nombre}" ${o.req ? 'required' : ''} placeholder="${esc(o.ph || '')}" maxlength="${o.max || 600}">${esc(valor)}</textarea>`
     : o.opciones ? `<select name="${nombre}" ${o.req ? 'required' : ''}>${o.opciones.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(valor) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
-      : `<input name="${nombre}" type="${o.tipo || 'text'}" value="${esc(valor)}" ${o.req ? 'required' : ''} placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} ${o.minlength ? `minlength="${o.minlength}"` : ''} ${o.auto ? `autocomplete="${o.auto}"` : ''} ${o.modo ? `inputmode="${o.modo}"` : ''}>`}
+      : (() => {
+        const input = `<input name="${nombre}" type="${o.tipo || 'text'}" value="${esc(valor)}" ${o.req ? 'required' : ''} placeholder="${esc(o.ph || '')}" ${o.min != null ? `min="${o.min}"` : ''} ${o.minlength ? `minlength="${o.minlength}"` : ''} ${o.auto ? `autocomplete="${o.auto}"` : ''} ${o.modo ? `inputmode="${o.modo}"` : ''}>`;
+        // Contraseñas: botón opcional con ojito para ver lo que se escribe.
+        return o.tipo === 'password'
+          ? `<div class="con-ojo">${input}<button type="button" class="ojo" data-a="ver-clave" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña">${ic('eye')}</button></div>`
+          : input;
+      })()}
   ${o.ayuda ? `<small>${o.ayuda}</small>` : ''}</div>`;
 // Formulario para cambiar la contraseña desde la cuenta (cliente, emprendedor o administrador).
 export const formClave = () => `<form class="card col g16" data-f="clave" style="max-width:560px"><h3 class="d4">Cambiar contraseña</h3>
