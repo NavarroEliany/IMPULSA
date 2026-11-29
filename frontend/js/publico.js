@@ -158,16 +158,19 @@ ruta('/recuperar', async (_, q) => {
     <p class="centro sua peq">Las cuentas de demostración no usan este paso.</p>
   </form></div>`;
   return `<div class="auth">${lado}
-  <form class="forma" data-f="nuevaClave" style="max-width:640px">
-    <a class="row g8 peq neg sua" href="#/recuperar?email=${encodeURIComponent(email)}">${ic('back')}Pedir otro código</a>
-    <div class="col g10"><h1 class="d2">Revisa tu correo</h1><p class="sua" style="font-size:16px">Enviamos un correo a <b style="color:var(--ink)">${esc(email)}</b>. Si no lo ves, mira en la carpeta de spam. Vence en una hora.</p>
-      <p class="sua" style="font-size:15px"><b style="color:var(--ink)">Si trae un enlace</b> («Reset password»), ábrelo en este mismo navegador: te trae de vuelta aquí para crear la contraseña nueva. <b style="color:var(--ink)">Si trae un código</b>, escríbelo abajo.</p></div>
+  <form class="forma" data-f="recuperar" style="max-width:640px">
+    <a class="row g8 peq neg sua" href="#/entrar">${ic('back')}Volver a iniciar sesión</a>
+    <div class="col g10"><h1 class="d2">Revisa tu correo</h1>
+      <p class="sua" style="font-size:16px">Enviamos un enlace a <b style="color:var(--ink)">${esc(email)}</b> para crear tu contraseña nueva. Vence en una hora.</p></div>
+    <ol class="col g10 sua" style="font-size:15px;padding-left:20px;margin:0">
+      <li>Abre el correo de <b style="color:var(--ink)">Supabase Auth</b>. Si no lo ves, mira en spam o promociones.</li>
+      <li>Toca el enlace <b style="color:var(--ink)">«Reset password»</b>, en este mismo navegador.</li>
+      <li>Te trae de vuelta a Impulsa para escribir tu contraseña nueva (mínimo 8 caracteres).</li>
+    </ol>
     <input type="hidden" name="email" value="${esc(email)}">
-    ${campo('Código de 6 dígitos', 'codigo', '', { req: 1, modo: 'numeric', ph: '123456', auto: 'one-time-code', minlength: 6 })}
-    ${campo('Contraseña nueva', 'password', '', { tipo: 'password', req: 1, minlength: 8, auto: 'new-password', ph: 'Mínimo 8 caracteres' })}
-    ${campo('Repite la contraseña', 'password2', '', { tipo: 'password', req: 1, minlength: 8, auto: 'new-password', ph: '••••••••' })}
     <div data-error></div>
-    <button class="btn btn-p btn-b">Cambiar contraseña y entrar</button>
+    <button class="btn btn-g btn-b">Reenviar el enlace</button>
+    <p class="centro sua peq">Solo se pueden enviar pocos correos por hora. Si pides varios, usa el más reciente.</p>
   </form></div>`;
 });
 formularios.recuperar = async (f, d) => {
@@ -175,12 +178,6 @@ formularios.recuperar = async (f, d) => {
   if (r.demo) throw new Error('Las cuentas de demostración entran con el botón de la pantalla anterior.');
   avisar('Si el correo está registrado, el mensaje va en camino');
   ir('#/recuperar?paso=2&email=' + encodeURIComponent(d.email.trim()));
-};
-formularios.nuevaClave = async (f, d) => {
-  if (d.password !== d.password2) throw new Error('Las contraseñas no coinciden');
-  await entrar('/auth/nueva-clave', { email: d.email, codigo: d.codigo.trim(), password: d.password });
-  avisar('Contraseña cambiada. Bienvenido de nuevo');
-  ir(destino());
 };
 
 // ---------- crear la contraseña nueva desde el enlace del correo
