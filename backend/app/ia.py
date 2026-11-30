@@ -339,7 +339,14 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
         info.append((p, en_nombre, en_todo, sin_nombre))
 
     total = len(p_nuc)
+    # El rubro de referencia sale de lo que trae las palabras en el nombre; si nada, de las etiquetas
+    # (las pone el negocio a propósito); solo si tampoco, de cualquier coincidencia en el nombre.
+    def en_etiquetas(p):
+        etq = _plano(" ".join(p.get("etiquetas") or []))
+        return all(r.search(etq) for r in p_nuc)
     rubros = {p.get("categoria_id") for p, en_nombre, _, _ in info if en_nombre == total}
+    if not rubros:
+        rubros = {p.get("categoria_id") for p, *_ in info if en_etiquetas(p)}
     if not rubros:
         rubros = {p.get("categoria_id") for p, en_nombre, _, _ in info if en_nombre > 0}
     mismo = (lambda p: p.get("categoria_id") in rubros) if rubros else (lambda p: True)
@@ -726,6 +733,26 @@ async def leer_catalogo(datos: bytes, mime: str, negocio: str, categorias: list)
 
 
 # --- Armador de regalos -----------------------------------------------------------------------
+# Categorías que sirven de "acompañante" en un combo aunque no tengan que ver con los gustos
+# (flores, dulces, repostería, artesanías, hogar y deco, peluches, café, plantas, joyería, perfumería).
+COMPLEMENTOS = {1, 2, 3, 5, 6, 7, 8, 13, 29, 37}
+
+
+def intereses(gustos: str) -> list:
+    """'leer, velas y té' -> ['leer', 'velas', 'té']: cada gusto se busca por separado."""
+    partes = re.split(r"\s*(?:,|;|/|\by\b|\be\b|\bo\b|\+)\s*", gustos or "", flags=re.I)
+    return [x.strip() for x in partes if x and x.strip()][:4]
+
+
+def etiqueta_para(para: Optional[str]) -> Optional[str]:
+    """'mi mamá' -> 'Para ella'; 'mi hermano' -> 'Para él' (etiqueta de ocasión de los productos)."""
+    t = _plano(para or "")
+    for patron, _, etiqueta in _PARA:
+        if re.search(rf"\b(?:{patron})\b", t):
+            return etiqueta
+    return None
+
+
 def armar_combos(candidatos: list, presupuesto: int, max_combos: int = 3) -> list:
     """Combina productos de distintos negocios y categorías sin pasarse del presupuesto.
     Las sumas las hace el código; la IA solo pone nombre y explicación a cada combo."""
@@ -746,6 +773,10 @@ def armar_combos(candidatos: list, presupuesto: int, max_combos: int = 3) -> lis
             if total > presupuesto:
                 continue
             if len({p["emprendimiento_id"] for p in grupo}) < n or len({p.get("categoria_id") for p in grupo}) < n:
+                continue
+            # Cada combo lleva al menos una cosa que encaja con lo pedido y como mucho un acompañante.
+            rel = sum(1 for p in grupo if p.get("_rel", True))
+            if rel == 0 or n - rel > 1:
                 continue
             uso = total / presupuesto
             if n == 1 and uso < 0.55:

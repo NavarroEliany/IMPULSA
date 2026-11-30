@@ -272,32 +272,56 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
         return await sb.rpc("buscar_productos", token, p_q=q, p_precio_min=None, p_precio_max=presupuesto,
                             p_categoria=None, p_ocasion=oca, p_tipo=None, p_solo_disponibles=True, p_limite=limite) or []
 
-    texto = " ".join(x for x in [gustos, para or ""] if x)
+    tag_para = ia.etiqueta_para(para)
     pool: dict = {}
 
-    def sumar(lista, base):
+    def sumar(lista, base, relevante):
         for p in lista:
-            q = pool.setdefault(p["id"], dict(p, _puntaje=0))
+            q = pool.setdefault(p["id"], dict(p, _puntaje=0, _rel=False))
+            q["_rel"] = q["_rel"] or relevante
+            ocas = p.get("ocasiones") or []
             q["_puntaje"] = max(q["_puntaje"], base + (p.get("match") or 50) * 0.6
-                                + (15 if ocasion and ocasion in (p.get("ocasiones") or []) else 0)
+                                + (15 if ocasion and ocasion in ocas else 0)
+                                + (8 if tag_para and tag_para in ocas else 0)
                                 + min(p.get("calificacion") or 0, 5) * 2)
 
-    if texto:
-        sumar(await pedir(texto, None), 25)
-        vec = await ia.vector(texto)
+    # 1) Cada gusto por separado. Solo cuenta lo que de verdad trae esas palabras (o un sinónimo del mismo
+    #    rubro): así "café" no trae "Papa rellena" ni "perro" trae "Perro caliente".
+    lista_gustos = ia.intereses(gustos)
+    sinonimos = (await ia.interpretar(gustos))["palabras"] if gustos else ""
+    sin_nada = []
+    for interes in lista_gustos:
+        nucleo = ia.interpretar_local(interes)["palabras"]
+        if not nucleo:
+            continue
+        antes = sum(1 for q in pool.values() if q["_rel"])
+        encontrados = ia.filtrar_relevantes(await pedir(f"{nucleo} {sinonimos}".strip(), None), nucleo, sinonimos)
+        sumar(encontrados, 25, True)
+        vec = await ia.vector(interes)
         if vec:
             try:
                 sem = await sb.rpc("buscar_semantico", token, p_vector=str(vec), p_precio_max=presupuesto,
-                                   p_solo_disponibles=True, p_limite=30) or []
-                sumar([dict(p, match=round(p["similitud"] * 100)) for p in sem if p["similitud"] >= ia.SIM_MINIMA], 10)
+                                   p_solo_disponibles=True, p_limite=20) or []
+                sumar([dict(p, match=round(p["similitud"] * 100)) for p in sem if p["similitud"] >= ia.SIM_MINIMA], 10, True)
             except HTTPException:
                 pass
-    if ocasion:
-        sumar(await pedir("", ocasion), 15)
-    if len(pool) < 12:
-        sumar(await pedir("", None, 60), 0)
-    # Solo productos (no servicios caros que se coman el presupuesto), salvo que pidan un servicio.
-    candidatos = [p for p in pool.values() if p.get("tipo") == "producto" or p["precio"] <= presupuesto * 0.7]
+        if sum(1 for q in pool.values() if q["_rel"]) == antes:
+            sin_nada.append(interes)
+    # 2) La ocasión y el destinatario. Sin gustos, mandan ellos. Con gustos, los productos marcados para esa
+    #    fecha o esa persona solo entran como acompañantes (flores, dulces, velas…) y suben en el orden.
+    hay_gustos = any(ia.interpretar_local(x)["palabras"] for x in lista_gustos)
+    for etiqueta, base in ((ocasion, 15), (tag_para, 10)):
+        if not etiqueta:
+            continue
+        marcados = [p for p in await pedir("", etiqueta) if etiqueta in (p.get("ocasiones") or [])]
+        if hay_gustos:
+            marcados = [p for p in marcados if p.get("categoria_id") in ia.COMPLEMENTOS and p.get("tipo") == "producto"]
+        sumar(marcados, base, not hay_gustos)
+    # 3) Acompañantes: solo de categorías que sirven de regalo (flores, dulces, velas, peluches…).
+    sumar([p for p in await pedir("", None, 80) if p.get("categoria_id") in ia.COMPLEMENTOS and p.get("tipo") == "producto"],
+          0, not (hay_gustos or ocasion or tag_para))
+    # Servicios (un corte, una consulta veterinaria) solo entran si encajan con lo pedido.
+    candidatos = [p for p in pool.values() if p.get("tipo") == "producto" or (p["_rel"] and p["precio"] <= presupuesto * 0.7)]
     if d.semilla:
         import random
         rnd = random.Random(d.semilla)
@@ -309,9 +333,12 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
         c.update(t)
         for p in c["items"]:
             p.pop("_puntaje", None)
+            p.pop("_rel", None)
         c.pop("puntaje", None)
+    mensaje = ("Armé estas opciones con productos de distintos emprendimientos de Ocaña. Las sumas ya están hechas: "
+               "ninguna se pasa de tu presupuesto." if combos else
+               "No alcancé a armar un combo con ese presupuesto. Prueba subiéndolo un poco o cambiando los gustos.")
+    if sin_nada and combos:
+        mensaje += f" Aún nadie en Impulsa vende algo de «{', '.join(sin_nada)}», así que armé con lo demás."
     return {"presupuesto": presupuesto, "ocasion": ocasion, "para": para, "gustos": gustos, "motor": motor,
-            "combos": combos,
-            "mensaje": ("Armé estas opciones con productos de distintos emprendimientos de Ocaña. Las sumas ya están hechas: "
-                        "ninguna se pasa de tu presupuesto." if combos else
-                        "No alcancé a armar un combo con ese presupuesto. Prueba subiéndolo un poco o quitando gustos.")}
+            "combos": combos, "sin_coincidencias": sin_nada, "mensaje": mensaje}
