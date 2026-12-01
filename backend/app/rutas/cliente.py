@@ -70,10 +70,17 @@ async def alternar_seguir(emprendimiento_id: str, token: str = Depends(sb.token_
     return {"activo": await _alternar("seguidores", "emprendimiento_id", emprendimiento_id, token)}
 
 
-@r.post("/resenas", summary="Escribir una reseña")
+@r.post("/resenas", summary="Escribir o editar mi reseña (una por negocio)")
 async def crear_resena(d: Resena, token: str = Depends(sb.token_requerido)):
-    return await sb.crear("resenas", {**d.model_dump(), "comentario": d.comentario.strip()[:800],
-                                      "cliente_id": sb.uid_de(token)}, token)
+    uid = sb.uid_de(token)
+    datos = {**d.model_dump(), "comentario": d.comentario.strip()[:800]}
+    # Cada cliente tiene una sola reseña por negocio: si ya escribió una, se actualiza esa.
+    ya = await sb.leer("resenas", token, cliente_id=f"eq.{uid}", emprendimiento_id=f"eq.{d.emprendimiento_id}",
+                       select="id", order="creado_en.desc", limit="1")
+    if ya:
+        filas = await sb.cambiar("resenas", {"id": f"eq.{ya[0]['id']}"}, datos, token)
+        return {**(filas[0] if filas else datos), "editada": True}
+    return await sb.crear("resenas", {**datos, "cliente_id": uid}, token)
 
 
 # ---------- calendario
@@ -115,6 +122,25 @@ async def alternar_sugerida(sugerida_id: int, token: str = Depends(sb.token_requ
 @r.get("/notificaciones", summary="Mis notificaciones")
 async def notificaciones(token: str = Depends(sb.token_requerido)):
     return await sb.leer("notificaciones", token, usuario_id=f"eq.{sb.uid_de(token)}", order="creado_en.desc", limit="40")
+
+
+@r.post("/notificaciones/{noti_id}/leer", summary="Marcar una notificación como leída")
+async def leer_una(noti_id: str, token: str = Depends(sb.token_requerido)):
+    await sb.cambiar("notificaciones", {"id": f"eq.{noti_id}", "usuario_id": f"eq.{sb.uid_de(token)}"}, {"leida": True}, token)
+    return {"ok": True}
+
+
+@r.get("/busquedas/mias", summary="Mi historial de búsquedas (solo las mías)")
+async def mis_busquedas(token: str = Depends(sb.token_requerido)):
+    filas = await sb.leer("busquedas", token, cliente_id=f"eq.{sb.uid_de(token)}", select="consulta,resultados,creado_en",
+                          order="creado_en.desc", limit="60")
+    vistas, out = set(), []
+    for f in filas:
+        k = (f["consulta"] or "").strip().lower()
+        if k and k not in vistas:
+            vistas.add(k)
+            out.append(f)
+    return out[:12]
 
 
 @r.post("/notificaciones/leer", summary="Marcar todas como leídas")

@@ -65,9 +65,9 @@ const OCASIONES = ['Cumpleaños', 'Aniversario', 'Amor y Amistad', 'Día de la M
 ruta('/buscar', async (_, q) => {
   let texto = (q.get('q') || '').trim();
   const cats = await cargarCategorias();
-  const f = { max: q.get('max'), cat: q.get('cat'), tipo: q.get('tipo'), oca: q.get('oca'), disp: q.get('disp') };
+  const f = { min: q.get('min'), max: q.get('max'), cat: q.get('cat'), tipo: q.get('tipo'), oca: q.get('oca'), disp: q.get('disp') };
   const porFoto = q.get('foto') && estado.fotoBusqueda;
-  const r = porFoto ? estado.fotoBusqueda : await api('/buscar', { metodo: 'POST', cuerpo: { q: texto, precio_max: f.max ? Number(f.max) : null, categoria: f.cat || null, tipo: f.tipo || null,
+  const r = porFoto ? estado.fotoBusqueda : await api('/buscar', { metodo: 'POST', cuerpo: { q: texto, precio_min: f.min ? Number(f.min) : null, precio_max: f.max ? Number(f.max) : null, categoria: f.cat || null, tipo: f.tipo || null,
     ocasion: f.oca || null, solo_disponibles: !!f.disp, limite: 36 } });
   if (porFoto) texto = r.consulta || r.foto?.busqueda || 'tu foto';
   const res = r.resultados, mejor = texto && res[0], resto = mejor ? res.slice(1) : res, catSel = cats.find(c => c.slug === f.cat);
@@ -89,6 +89,7 @@ ruta('/buscar', async (_, q) => {
     <section class="row ini g24">
       <form class="filtros card" data-f="filtros" data-auto><input type="hidden" name="q" value="${esc(texto)}">
         <div class="row entre"><b class="row g8">${ic('sliders')}Filtros</b><a class="peq neg" style="color:var(--brasa)" href="#/buscar${texto ? '?q=' + encodeURIComponent(texto) : ''}">Limpiar</a></div>
+        <div class="col g8"><b class="peq">Precio mínimo</b>${sel('min', f.min, [['', 'Sin mínimo'], [10000, 'Desde $10.000'], [20000, 'Desde $20.000'], [50000, 'Desde $50.000'], [80000, 'Desde $80.000'], [100000, 'Desde $100.000'], [200000, 'Desde $200.000']])}</div>
         <div class="col g8"><b class="peq">Precio máximo</b>${sel('max', f.max, [['', 'Sin tope'], [20000, 'Hasta $20.000'], [50000, 'Hasta $50.000'], [80000, 'Hasta $80.000'], [100000, 'Hasta $100.000'], [150000, 'Hasta $150.000'], [300000, 'Hasta $300.000']])}</div>
         <div class="col g8"><b class="peq">Categoría</b>${sel('cat', f.cat, [['', 'Todas'], ...cats.map(c => [c.slug, c.emoji + ' ' + c.nombre])])}</div>
         <div class="col g8"><b class="peq">Ocasión</b>${sel('oca', f.oca, [['', 'Cualquiera'], ...OCASIONES.map(o => [o, o])])}</div>
@@ -109,10 +110,15 @@ formularios.filtros = (f, d) => {
 document.addEventListener('change', ev => { const f = ev.target.closest('form[data-auto]'); if (f) f.requestSubmit(); });
 
 ruta('/negocios', async (_, q) => {
-  const cats = await cargarCategorias(), cat = q.get('cat'), lista = await api('/negocios' + (cat ? '?categoria=' + cat : ''));
+  const cats = await cargarCategorias(), cat = q.get('cat'), texto = (q.get('q') || '').trim();
+  const plano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const todos = await api('/negocios' + (cat ? '?categoria=' + cat : ''));
+  const lista = texto ? todos.filter(n => plano(`${n.nombre} ${n.descripcion || ''} ${n.categoria || ''}`).includes(plano(texto))) : todos;
   return conNav(`<main class="wrap pag" style="gap:28px"><div class="col g16"><span class="kick">Directorio</span><h1 class="d2">Emprendimientos de <span class="serif" style="font-size:1.1em">Ocaña.</span></h1>
+    <form class="row g8" data-f="dir-buscar" role="search" style="max-width:560px"><input type="hidden" name="cat" value="${esc(cat || '')}"><div class="campo crece"><input name="q" value="${esc(texto)}" placeholder="Buscar un negocio por nombre" aria-label="Buscar un negocio por nombre"></div><button class="btn btn-d">${ic('search', '#fff')}Buscar</button></form>
     <div class="row g8 envuelve"><a class="pill ${!cat ? 'on' : ''}" href="#/negocios">Todos</a>${cats.map(c => `<a class="pill ${cat === c.slug ? 'on' : ''}" href="#/negocios?cat=${c.slug}">${c.emoji} ${esc(c.nombre)}</a>`).join('')}</div></div>
-    ${lista.length ? `<div class="grid c3">${lista.map(tarjetaNegocio).join('')}</div>` : vacio('🏪', 'Aún no hay negocios en esta categoría', '¿Tienes uno? Regístralo gratis y sé el primero.', '<a class="btn btn-p" href="#/registro?rol=emprendedor">Registrar mi negocio</a>')}</main>`) + (estado.yo ? '' : pie());
+    ${texto ? `<p class="peq sua">${lista.length} ${lista.length === 1 ? 'negocio' : 'negocios'} con «${esc(texto)}»${lista.length ? '' : '. Prueba con otra palabra.'}</p>` : ''}
+    ${lista.length ? `<div class="grid c3">${lista.map(tarjetaNegocio).join('')}</div>` : texto ? '' : vacio('🏪', 'Aún no hay negocios en esta categoría', '¿Tienes uno? Regístralo gratis y sé el primero.', '<a class="btn btn-p" href="#/registro?rol=emprendedor">Registrar mi negocio</a>')}</main>`) + (estado.yo ? '' : pie());
 });
 
 // ---------- perfil público del emprendimiento
@@ -146,10 +152,11 @@ ruta('/negocio/([^/]+)', async ([slug]) => {
         <div class="card col g20" id="resenas" style="border-radius:28px;padding:28px"><h2 class="d4" style="font-size:26px">Lo que dicen los clientes</h2>
           ${total ? `<div class="row g32 envuelve"><div class="col g6 centro" style="align-items:center;width:150px"><b style="font-family:var(--fd);font-size:60px;font-weight:800;letter-spacing:-.04em;line-height:1">${num(e.calificacion)}</b>${estrellas(e.calificacion, 16)}<span class="peq sua">${total} reseñas</span></div>
             <div class="col g8 crece" style="min-width:min(220px,100%)">${[5, 4, 3, 2, 1].map(n => `<div class="row g12 peq"><b>${n}</b><div class="barra"><i style="width:${Math.round((d.distribucion[n] || 0) * 100 / total)}%"></i></div><span class="sua" style="width:34px;text-align:right">${Math.round((d.distribucion[n] || 0) * 100 / total)}%</span></div>`).join('')}</div></div>` : '<p class="sua">Todavía no tiene reseñas. ¡Sé la primera persona en opinar!</p>'}
-          ${esCliente ? `<form class="col g12" data-f="resena" style="background:var(--bone);border-radius:20px;padding:20px"><input type="hidden" name="emprendimiento_id" value="${e.id}"><b>Cuéntanos cómo te fue</b>
-            <div class="row g16 fila-f ini">${campo('Calificación', 'calificacion', 5, { opciones: [[5, '★★★★★ Excelente'], [4, '★★★★ Muy bueno'], [3, '★★★ Normal'], [2, '★★ Regular'], [1, '★ Malo']] })}
-              ${campo('¿Qué compraste?', 'producto_id', '', { opciones: [['', 'Prefiero no decir'], ...d.productos.map(p => [p.id, p.nombre])] })}</div>
-            ${campo('Tu opinión', 'comentario', '', { area: 1, req: 1, ph: 'La atención, la calidad, el tiempo de entrega…' })}<button class="btn btn-d" style="align-self:flex-end">Publicar reseña</button></form>` : ''}
+          ${esCliente ? `<form class="col g12" data-f="resena" style="background:var(--bone);border-radius:20px;padding:20px"><input type="hidden" name="emprendimiento_id" value="${e.id}"><b>${d.mi_resena ? 'Tu reseña · puedes editarla' : 'Cuéntanos cómo te fue'}</b>
+            ${d.mi_resena ? '<span class="peq sua">Cada cliente tiene una reseña por negocio. Si la cambias, reemplaza la anterior.</span>' : ''}
+            <div class="row g16 fila-f ini">${campo('Calificación', 'calificacion', d.mi_resena?.calificacion || 5, { opciones: [[5, '★★★★★ Excelente'], [4, '★★★★ Muy bueno'], [3, '★★★ Normal'], [2, '★★ Regular'], [1, '★ Malo']] })}
+              ${campo('¿Qué compraste?', 'producto_id', d.mi_resena?.producto_id || '', { opciones: [['', 'Prefiero no decir'], ...d.productos.map(p => [p.id, p.nombre])] })}</div>
+            ${campo('Tu opinión', 'comentario', d.mi_resena?.comentario || '', { area: 1, req: 1, ph: 'La atención, la calidad, el tiempo de entrega…' })}<button class="btn btn-d" style="align-self:flex-end">${d.mi_resena ? 'Guardar cambios' : 'Publicar reseña'}</button></form>` : ''}
           ${d.resenas.map(tarjetaResena).join('')}</div>
       </div>
       <aside class="col g16" style="width:380px;flex:none">
@@ -167,9 +174,15 @@ acciones.seguir = async el => {
   el.innerHTML = r.activo ? ic('check') + 'Siguiendo' : ic('plus') + 'Seguir';
   avisar(r.activo ? 'Te avisaremos de sus promociones' : 'Dejaste de seguir este negocio');
 };
+formularios['dir-buscar'] = (f, d) => {
+  const p = new URLSearchParams();
+  if (d.q.trim()) p.set('q', d.q.trim());
+  if (d.cat) p.set('cat', d.cat);
+  ir('#/negocios' + (p.toString() ? '?' + p : ''));
+};
 formularios.resena = async (f, d) => {
-  await api('/resenas', { metodo: 'POST', cuerpo: { ...d, calificacion: Number(d.calificacion), producto_id: d.producto_id || null } });
-  avisar('¡Gracias! Tu reseña ya está publicada'); nucleo.repintar();
+  const r = await api('/resenas', { metodo: 'POST', cuerpo: { ...d, calificacion: Number(d.calificacion), producto_id: d.producto_id || null } });
+  avisar(r.editada ? 'Tu reseña quedó actualizada' : '¡Gracias! Tu reseña ya está publicada'); nucleo.repintar();
 };
 
 // ---------- detalle de producto
@@ -312,6 +325,12 @@ formularios.fecha = async (f, d) => {
 };
 
 // ---------- perfil
+// Historial de búsquedas: cada cliente ve solo las suyas; también suben la afinidad de esas categorías.
+async function bloqueHistorial() {
+  const lista = await api('/busquedas/mias').catch(() => []);
+  return `<section class="card col g16"><div><h3 class="d4">Mis búsquedas recientes</h3><span class="peq sua">Solo tú las ves. Lo que buscas ayuda a ordenar tus recomendaciones.</span></div>
+    ${lista.length ? `<div class="row g8 envuelve">${lista.map(b => `<a class="pill" href="#/buscar?q=${encodeURIComponent(b.consulta)}" title="${esc(fechaCorta(b.creado_en))}">${ic('search', 'currentColor', 'width:14px;height:14px')}${esc(b.consulta)}</a>`).join('')}</div>` : '<span class="peq sua">Aún no has buscado nada con tu cuenta.</span>'}</section>`;
+}
 ruta('/perfil', async () => {
   if (!estado.yo) return ir('#/entrar');
   const p = estado.yo.perfil;
@@ -321,6 +340,7 @@ ruta('/perfil', async () => {
       <div class="row g16 fila-f">${campo('Celular (WhatsApp)', 'celular', p.celular || '', { tipo: 'tel' })}${campo('Barrio', 'barrio', p.barrio || '')}</div>
       <div data-error></div><button class="btn btn-d" style="align-self:flex-end">Guardar datos</button></form>
     ${p.rol === 'cliente' ? `<form class="card col g24" data-f="gustos"><h3 class="d4">Mis gustos</h3>${await formularioGustos()}<div data-error></div><button class="btn btn-p" style="align-self:flex-end">Guardar gustos</button></form>` : ''}
+    ${p.rol === 'cliente' ? await bloqueHistorial() : ''}
     ${formClave()}
     <button class="btn btn-g" style="align-self:flex-start" data-a="salir">${ic('salir')}Cerrar sesión</button></main>`);
 });

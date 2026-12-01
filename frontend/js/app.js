@@ -102,15 +102,33 @@ acciones.cerrar = cerrarCapa;
 acciones.notis = async () => {
   const lista = await api('/notificaciones');
   const icono = { promo: 'tag', disponible: 'refresh', recordatorio: 'gift', pedido: 'msg', resena: 'staro', stock: 'bell', nuevo: 'spark' };
-  abrirCapa(`<aside class="cajon"><div class="row entre" style="padding:24px 22px 14px"><h3 class="d4">Notificaciones</h3><button class="redondo" data-a="cerrar">${ic('x')}</button></div>
-    <div style="overflow:auto;flex:1">${lista.length ? lista.map(n => `<a class="noti ${n.leida ? '' : 'nueva'}" href="${esc(n.enlace || '#/')}" data-a="cerrar-ir">
+  const sinLeer = lista.filter(n => !n.leida).length;
+  abrirCapa(`<aside class="cajon"><div class="row entre" style="padding:24px 22px 14px"><h3 class="d4">Notificaciones</h3><button class="redondo" data-a="cerrar" aria-label="Cerrar">${ic('x')}</button></div>
+    ${sinLeer ? `<div class="row entre" style="padding:0 22px 12px"><span class="peq sua" data-sin-leer>${sinLeer} sin leer</span><button class="btn btn-g btn-s" data-a="notis-todas">${ic('check')}Marcar todas como leídas</button></div>` : ''}
+    <div style="overflow:auto;flex:1">${lista.length ? lista.map(n => `<a class="noti ${n.leida ? '' : 'nueva'}" href="${esc(n.enlace || '#/')}" data-a="cerrar-ir" data-noti="${n.leida ? '' : n.id}">
       <div class="th" style="${n.imagen_url ? `background-image:url('${esc(n.imagen_url)}')` : ''}">${n.imagen_url ? '' : ic(icono[n.tipo] || 'bell', '#C8431B')}</div>
       <div class="crece col g4"><div class="row g6"><b class="crece" style="font-size:14px">${esc(n.titulo)}</b>${n.leida ? '' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--brasa)"></span>'}</div>
       <span class="peq" style="color:var(--char)">${esc(n.mensaje)}</span><span class="min sua">${hace(n.creado_en)}</span></div></a>`).join('')
       : '<div class="vacio"><div style="font-size:40px">🔔</div><p>Aquí verás promos de tus favoritos, recordatorios y avisos de disponibilidad.</p></div>'}</div></aside>`);
-  if (estado.yo.sin_leer) { estado.yo.sin_leer = 0; document.querySelector('.punto')?.remove(); api('/notificaciones/leer', { metodo: 'POST' }).catch(() => {}); }
 };
-acciones['cerrar-ir'] = el => { cerrarCapa(); ir(el.getAttribute('href')); };
+// Contador de la campana: se actualiza cuando se lee una o todas.
+function bajarContador(n) {
+  estado.yo.sin_leer = Math.max(0, (estado.yo.sin_leer || 0) - n);
+  const punto = document.querySelector('.punto');
+  if (punto) { if (estado.yo.sin_leer) punto.textContent = estado.yo.sin_leer; else punto.remove(); }
+}
+acciones['notis-todas'] = async el => {
+  await api('/notificaciones/leer', { metodo: 'POST' });
+  document.querySelectorAll('.noti.nueva').forEach(n => { n.classList.remove('nueva'); n.dataset.noti = ''; n.querySelector('.row.g6 span')?.remove(); });
+  bajarContador(estado.yo.sin_leer || 0);
+  el.parentElement.remove();
+  avisar('Todas marcadas como leídas');
+};
+acciones['cerrar-ir'] = el => {
+  // Tocar una notificación la marca como leída (una por una).
+  if (el.dataset.noti) { api('/notificaciones/' + el.dataset.noti + '/leer', { metodo: 'POST' }).catch(() => {}); bajarContador(1); }
+  cerrarCapa(); ir(el.getAttribute('href'));
+};
 formularios.buscar = (f, d) => ir('#/buscar?q=' + encodeURIComponent(d.q.trim()));
 
 // ---------- delegación de eventos

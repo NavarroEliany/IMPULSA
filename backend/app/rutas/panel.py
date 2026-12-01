@@ -153,6 +153,7 @@ async def editar_negocio(d: Negocio, token: str = Depends(sb.token_requerido)):
 async def resumen(token: str = Depends(sb.token_requerido)):
     n = await mi_negocio(token)
     d = await sb.rpc("panel_resumen", token, p_emp=n["id"])
+    d["extras"] = await sb.rpc("panel_extras", token, p_emp=n["id"]) or {}
     d["tendencias"] = await sb.rpc("tendencias_busqueda", token) or []
     # Meses fuertes del último año, comparados con el promedio.
     meses = d.get("ventas_por_mes") or []

@@ -154,6 +154,9 @@ async def _buscar(d: Busqueda, token: Optional[str], f: Optional[dict] = None, r
         resultados[0]["razones"] = ia.razones(resultados[0], f)
     if consulta:
         try:
+            # Las categorías de lo encontrado alimentan la afinidad del cliente (historial de búsquedas).
+            f["categorias"] = list(dict.fromkeys(p.get("categoria_id") for p in resultados[:6] if p.get("categoria_id")))[:3] \
+                if resultados and not sin_exacto else []
             await sb.crear("busquedas", {"cliente_id": sb.uid_opcional(token), "consulta": registrar or consulta, "filtros": f,
                                          "resultados": 0 if sin_exacto else len(resultados)}, token, devolver=False)
         except HTTPException:
@@ -190,6 +193,11 @@ async def negocio(slug: str, token: Optional[str] = Depends(sb.token_opcional)):
         if not puede:
             raise HTTPException(404, "Este emprendimiento no está disponible en este momento")
     d["catalogos"] = await sb.leer("catalogos", token, emprendimiento_id=f"eq.{e.get('id')}", order="orden.asc,creado_en.desc")
+    uid = sb.uid_opcional(token)
+    if uid:
+        mia = await sb.leer("resenas", token, cliente_id=f"eq.{uid}", emprendimiento_id=f"eq.{e.get('id')}",
+                            select="id,calificacion,comentario,producto_id", order="creado_en.desc", limit="1")
+        d["mi_resena"] = mia[0] if mia else None
     return d
 
 
