@@ -326,8 +326,11 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
             marcados = [p for p in marcados if p.get("categoria_id") in ia.COMPLEMENTOS and p.get("tipo") == "producto"]
         sumar(marcados, base, not hay_gustos)
     # 3) Acompañantes: solo de categorías que sirven de regalo (flores, dulces, velas, peluches…).
+    #    Si ningún negocio marcó productos para esa ocasión o esa persona y no hay gustos, igual se arma el
+    #    regalo: los artículos de regalo pasan a ser la base del combo en vez de quedarse sin respuesta.
+    sin_base = not any(q["_rel"] for q in pool.values())
     sumar([p for p in await pedir("", None, 80) if p.get("categoria_id") in ia.COMPLEMENTOS and p.get("tipo") == "producto"],
-          0, not (hay_gustos or ocasion or tag_para))
+          0, sin_base and not hay_gustos)
     # Servicios (un corte, una consulta veterinaria) solo entran si encajan con lo pedido.
     candidatos = [p for p in pool.values() if p.get("tipo") == "producto" or (p["_rel"] and p["precio"] <= presupuesto * 0.7)]
     if d.semilla:
