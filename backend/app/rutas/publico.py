@@ -92,7 +92,7 @@ async def _buscar(d: Busqueda, token: Optional[str], f: Optional[dict] = None, r
     async def consulta_bd(palabras: str, precio_max):
         return await sb.rpc("buscar_productos", token, p_q=palabras, p_precio_min=f["precio_min"], p_precio_max=precio_max,
                             p_categoria=d.categoria, p_ocasion=f["ocasion"], p_tipo=d.tipo,
-                            p_solo_disponibles=f["solo_disponibles"], p_limite=max(1, min(d.limite, 60))) or []
+                            p_solo_disponibles=f["solo_disponibles"], p_limite=150) or []
 
     resultados = await consulta_bd(f["palabras"], f["precio_max"])
     ampliada, sin_exacto, mensaje = False, False, None
@@ -149,7 +149,9 @@ async def _buscar(d: Busqueda, token: Optional[str], f: Optional[dict] = None, r
             # Sin vectores disponibles: se muestran las mejores opciones que cumplen el resto de filtros.
             resultados = await consulta_bd("", f["precio_max"])
             ampliada = True
-        resultados = resultados[:max(1, min(d.limite, 60))]
+    # Se piden más filas de las que se muestran y se mezclan los tipos de producto: "ropa" trae blusas,
+    # jeans, sacos y medias, no 36 blusas seguidas.
+    resultados = ia.variar(resultados)[:max(1, min(d.limite, 60))]
     if resultados and not sin_exacto:
         resultados[0]["razones"] = ia.razones(resultados[0], f)
     if consulta:
@@ -303,7 +305,8 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
         if not nucleo:
             continue
         antes = sum(1 for q in pool.values() if q["_rel"])
-        encontrados = ia.filtrar_relevantes(await pedir(f"{nucleo} {sinonimos}".strip(), None), nucleo, sinonimos)
+        encontrados = ia.variar(ia.filtrar_relevantes(await pedir(f"{nucleo} {sinonimos}".strip(), None, 120),
+                                                      nucleo, sinonimos))[:40]
         sumar(encontrados, 25, True)
         # La búsqueda por significado solo completa cuando las palabras dieron poco. Con suficientes
         # coincidencias exactas no se usa, porque trae parecidos de escritura ("ropa" ~ "cerveza roja").

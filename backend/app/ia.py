@@ -740,6 +740,23 @@ CAT_LICORES = 17
 _LICOR = re.compile(r"\b(cervez\w*|birra|licor\w*|vino\w*|aguardiente|guaro|ron|whisky|tequila|vodka|ginebra|michelada|trago\w*)\b")
 
 
+def variar(productos: list) -> list:
+    """Intercala los tipos de producto (primera palabra del nombre) respetando el orden de relevancia.
+    Así una búsqueda amplia como "ropa" muestra blusa, jean, saco, medias... y no la misma prenda repetida."""
+    grupos: dict = {}
+    for p in productos:
+        clave = _plano((p.get("nombre") or "").split(" ")[0])
+        grupos.setdefault(clave, []).append(p)
+    if len(grupos) < 2:
+        return productos
+    filas, colas = [], list(grupos.values())
+    while colas:
+        for cola in colas:
+            filas.append(cola.pop(0))
+        colas = [c for c in colas if c]
+    return filas
+
+
 def pide_licor(texto: str) -> bool:
     """True si en los gustos se mencionan bebidas alcohólicas."""
     return bool(_LICOR.search(_plano(texto or "")))
