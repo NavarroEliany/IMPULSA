@@ -736,6 +736,13 @@ async def leer_catalogo(datos: bytes, mime: str, negocio: str, categorias: list)
 # Categorías que sirven de "acompañante" en un combo aunque no tengan que ver con los gustos
 # (flores, dulces, repostería, artesanías, hogar y deco, peluches, café, plantas, joyería, perfumería).
 COMPLEMENTOS = {1, 2, 3, 5, 6, 7, 8, 13, 29, 37}
+CAT_LICORES = 17
+_LICOR = re.compile(r"\b(cervez\w*|birra|licor\w*|vino\w*|aguardiente|guaro|ron|whisky|tequila|vodka|ginebra|michelada|trago\w*)\b")
+
+
+def pide_licor(texto: str) -> bool:
+    """True si en los gustos se mencionan bebidas alcohólicas."""
+    return bool(_LICOR.search(_plano(texto or "")))
 
 
 def intereses(gustos: str) -> list:

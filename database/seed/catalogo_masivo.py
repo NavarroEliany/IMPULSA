@@ -86,7 +86,7 @@ I = [
  (1, 'Ramo', 'm', 45000, 220000, ['ramo', 'flores', 'regalo', 'detalle'], [ELLA, M, A, AN, C, G], 'bouquet', 'p', 'Flores frescas, entregadas el mismo día en Ocaña.',
   ['de rosas rojas', 'de girasoles', 'de rosas y chocolates', 'buchón', 'de tulipanes', 'mixto', 'de lirios', 'con globo', 'de 50 rosas', 'eterno', 'de margaritas', 'de orquídeas']),
  (1, 'Desayuno sorpresa', 'm', 75000, 180000, ['desayuno sorpresa', 'regalo', 'detalle', 'sorpresa'], [M, P, C, A, AN], 'breakfast', 'p', 'Lo llevamos temprano con tarjeta personalizada.',
-  ['clásico', 'con globos', 'para mamá', 'para papá', 'saludable', 'con cerveza artesanal', 'de cumpleaños', 'romántico', 'para niños', 'con vino']),
+  ['clásico', 'con globos', 'para mamá', 'para papá', 'saludable', 'de cumpleaños', 'romántico', 'para niños', 'con vino', 'con frutas']),
  (1, 'Caja de regalo', 'f', 49000, 160000, ['caja de regalo', 'ancheta', 'detalle', 'regalo'], [C, M, P, A, N, CO], 'giftbox', 'p', 'Armada a tu gusto y lista para entregar.',
   ['con chocolates', 'de spa', 'para hombre', 'con peluche', 'gourmet', 'de cumpleaños', 'con café', 'ejecutiva', 'navideña', 'para mamá']),
  (1, 'Arreglo floral', 'm', 59000, 200000, ['arreglo floral', 'flores', 'regalo'], [M, AN, C, A], 'flowers', 'p', 'Diseño floral hecho al momento.',

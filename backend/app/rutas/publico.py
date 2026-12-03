@@ -305,7 +305,9 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
         antes = sum(1 for q in pool.values() if q["_rel"])
         encontrados = ia.filtrar_relevantes(await pedir(f"{nucleo} {sinonimos}".strip(), None), nucleo, sinonimos)
         sumar(encontrados, 25, True)
-        vec = await ia.vector(interes)
+        # La búsqueda por significado solo completa cuando las palabras dieron poco. Con suficientes
+        # coincidencias exactas no se usa, porque trae parecidos de escritura ("ropa" ~ "cerveza roja").
+        vec = await ia.vector(interes) if len(encontrados) < 6 else None
         if vec:
             try:
                 sem = await sb.rpc("buscar_semantico", token, p_vector=str(vec), p_precio_max=presupuesto,
@@ -333,6 +335,9 @@ async def armador(d: Armador, token: Optional[str] = Depends(sb.token_opcional))
           0, sin_base and not hay_gustos)
     # Servicios (un corte, una consulta veterinaria) solo entran si encajan con lo pedido.
     candidatos = [p for p in pool.values() if p.get("tipo") == "producto" or (p["_rel"] and p["precio"] <= presupuesto * 0.7)]
+    # Cervezas y licores solo cuando la persona los pidió en los gustos ("le gusta el vino", "cerveza").
+    if not ia.pide_licor(gustos):
+        candidatos = [p for p in candidatos if p.get("categoria_id") != ia.CAT_LICORES]
     if d.semilla:
         import random
         rnd = random.Random(d.semilla)
