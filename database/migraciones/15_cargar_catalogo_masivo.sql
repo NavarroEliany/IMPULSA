@@ -85,11 +85,15 @@ declare n integer; partes integer; i integer;
 begin
   select count(*) into n from public.productos where vector is null;
   if n = 0 then return; end if;
-  partes := least(3, greatest(1, ceil(n / 20.0)::int));
+  partes := least(6, greatest(1, ceil(n / 4.0)::int));
   for i in 0 .. partes - 1 loop
     perform net.http_post('https://jiwzobnrcztxthtiydin.supabase.co/functions/v1/ia-impulsa',
-      jsonb_build_object('reindexar', true, 'parte', i, 'partes', partes, 'limite', 20), '{}'::jsonb,
+      jsonb_build_object('reindexar', true, 'parte', i, 'partes', partes, 'limite', 4), '{}'::jsonb,
       '{"Content-Type": "application/json"}'::jsonb, 120000);
   end loop;
 end $$;
 revoke all on function public.reindexar_vectores() from public, anon, authenticated;
+
+-- El cron corre cada 20 segundos mientras haya productos sin vector (la función de Edge solo aguanta 4 por llamada).
+select cron.unschedule(jobid) from cron.job where jobname = 'reindexar_vectores';
+select cron.schedule('reindexar_vectores', '20 seconds', 'select public.reindexar_vectores()');

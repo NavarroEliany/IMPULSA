@@ -69,8 +69,9 @@ const TONOS = [['#F6D9C4', '#E9A27C'], ['#F7E3B5', '#E9B04F'], ['#DCE9DF', '#8FB
 const tono = id => TONOS[(String(id || '').charCodeAt(0) + String(id || '').charCodeAt(1) || 0) % TONOS.length];
 // Foto del producto o, si no tiene, un fondo cálido con el emoji de su categoría.
 export function foto(p, extra = '') {
-  if (p.imagen) return `<div class="foto" ${extra}><img src="${esc(p.imagen)}" alt="${esc(p.nombre)}" loading="lazy"></div>`;
   const [a, b] = tono(p.id);
+  // Si la foto no carga, queda a la vista el fondo con el emoji de la categoría.
+  if (p.imagen) return `<div class="foto ph" style="--c1:${a};--c2:${b}" ${extra}><span>${esc(p.categoria_emoji || '✨')}</span><img src="${esc(p.imagen)}" alt="${esc(p.nombre)}" loading="lazy" onerror="this.remove()"></div>`;
   return `<div class="foto ph" style="--c1:${a};--c2:${b}" ${extra}><span>${esc(p.categoria_emoji || '✨')}</span></div>`;
 }
 export const fondo = (url, emoji, id) => url ? `background-image:url('${esc(url)}')` : `background:linear-gradient(140deg,${tono(id)[0]},${tono(id)[1]})`;
