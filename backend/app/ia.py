@@ -740,16 +740,34 @@ CAT_LICORES = 17
 _LICOR = re.compile(r"\b(cervez\w*|birra|licor\w*|vino\w*|aguardiente|guaro|ron|whisky|tequila|vodka|ginebra|michelada|trago\w*)\b")
 
 
-def variar(productos: list) -> list:
-    """Intercala los tipos de producto (primera palabra del nombre) respetando el orden de relevancia.
-    Así una búsqueda amplia como "ropa" muestra blusa, jean, saco, medias... y no la misma prenda repetida."""
+def _intercalar(lista: list, clave) -> list:
+    """Reparte la lista en grupos por `clave` y los va tomando por turnos, sin cambiar el orden dentro de cada grupo."""
     grupos: dict = {}
-    for p in productos:
-        clave = _plano((p.get("nombre") or "").split(" ")[0])
-        grupos.setdefault(clave, []).append(p)
-    if len(grupos) < 2:
-        return productos
+    for p in lista:
+        grupos.setdefault(clave(p), []).append(p)
     filas, colas = [], list(grupos.values())
+    while colas:
+        for cola in colas:
+            filas.append(cola.pop(0))
+        colas = [c for c in colas if c]
+    return filas
+
+
+def variar(productos: list) -> list:
+    """Mezcla tipos de producto (primera palabra del nombre) y negocios, respetando la relevancia.
+    Así "ropa" muestra blusa, jean, saco, medias... de varias tiendas, y la categoría que más
+    coincide con la búsqueda va primero (la ropa antes que la "ropa para perro")."""
+    if len(productos) < 3:
+        return productos
+    por_cat: dict = {}
+    for p in productos:
+        por_cat[p.get("categoria_id")] = por_cat.get(p.get("categoria_id"), 0) + 1
+    tipo = lambda p: _plano((p.get("nombre") or "").split(" ")[0])
+    grupos: dict = {}
+    for p in _intercalar(productos, lambda p: p.get("emprendimiento_id") or p.get("emprendimiento")):
+        grupos.setdefault(tipo(p), []).append(p)
+    orden = sorted(grupos.values(), key=lambda g: -por_cat.get(g[0].get("categoria_id"), 0))
+    filas, colas = [], orden
     while colas:
         for cola in colas:
             filas.append(cola.pop(0))

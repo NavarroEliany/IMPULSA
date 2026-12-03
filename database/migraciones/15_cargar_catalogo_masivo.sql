@@ -85,10 +85,10 @@ declare n integer; partes integer; i integer;
 begin
   select count(*) into n from public.productos where vector is null;
   if n = 0 then return; end if;
-  partes := least(20, greatest(1, ceil(n / 4.0)::int));
+  partes := least(3, greatest(1, ceil(n / 20.0)::int));
   for i in 0 .. partes - 1 loop
     perform net.http_post('https://jiwzobnrcztxthtiydin.supabase.co/functions/v1/ia-impulsa',
-      jsonb_build_object('reindexar', true, 'parte', i, 'partes', partes), '{}'::jsonb,
+      jsonb_build_object('reindexar', true, 'parte', i, 'partes', partes, 'limite', 20), '{}'::jsonb,
       '{"Content-Type": "application/json"}'::jsonb, 120000);
   end loop;
 end $$;
