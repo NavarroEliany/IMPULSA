@@ -392,8 +392,10 @@ _FAMILIAS = [
      {"motos-bicis", "lavadero", "ferreteria"}),
     (r"clase|curso|tutor|profesor",
      {"deportes", "papeleria", "bienestar", "clases"}),
-    (r"perfume|colonia|maquillaje|labial|crema|shampoo|unas|manicure|pedicure|cejas|pestanas|cabello|corte|barba",
-     {"belleza", "barberia", "bienestar", "perfumeria"}),
+    (r"perfume|colonia|locion|fragancia|splash|maquillaje|labial|base|corrector|polvo|rubor|iluminador|pestanina|"
+     r"delineador|sombra|paleta|brocha|serum|tonico|bloqueador|protector solar|skin ?care|mascarilla|crema|shampoo|"
+     r"acondicionador|tratamiento capilar|unas|manicure|pedicure|cejas|pestanas|cabello|corte|barba",
+     {"belleza", "barberia", "bienestar", "perfumeria", "maquillaje-skin-care"}),
 ]
 
 
@@ -735,7 +737,7 @@ async def leer_catalogo(datos: bytes, mime: str, negocio: str, categorias: list)
 # --- Armador de regalos -----------------------------------------------------------------------
 # Categorías que sirven de "acompañante" en un combo aunque no tengan que ver con los gustos
 # (flores, dulces, repostería, artesanías, hogar y deco, peluches, café, plantas, joyería, perfumería).
-COMPLEMENTOS = {1, 2, 3, 5, 6, 7, 8, 13, 29, 37}
+COMPLEMENTOS = {1, 2, 3, 5, 6, 7, 8, 13, 29, 37, 47}
 CAT_LICORES = 17
 _LICOR = re.compile(r"\b(cervez\w*|birra|licor\w*|vino\w*|aguardiente|guaro|ron|whisky|tequila|vodka|ginebra|michelada|trago\w*)\b")
 
