@@ -150,9 +150,11 @@ async def editar_negocio(d: Negocio, token: str = Depends(sb.token_requerido)):
 
 
 @r.get("/resumen", summary="Estadísticas: ventas, fechas pico, horarios, productos top y consejos de la IA")
-async def resumen(token: str = Depends(sb.token_requerido)):
+async def resumen(dias: int = 30, token: str = Depends(sb.token_requerido)):
     n = await mi_negocio(token)
-    d = await sb.rpc("panel_resumen", token, p_emp=n["id"])
+    dias = dias if dias in (7, 30, 90, 365) else 30
+    d = await sb.rpc("panel_resumen_periodo", token, p_emp=n["id"], p_dias=dias)
+    d["dias"] = dias
     d["extras"] = await sb.rpc("panel_extras", token, p_emp=n["id"]) or {}
     d["tendencias"] = await sb.rpc("tendencias_busqueda", token) or []
     # Meses fuertes del último año, comparados con el promedio.

@@ -77,20 +77,23 @@ ruta('/panel/radar', async () => {
 });
 
 // ---------- resumen y estadísticas
-ruta('/panel', async () => {
+const PERIODOS = [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 90 días'], [365, 'Último año']];
+ruta('/panel', async (_, q) => {
   if (!permitido()) return null;
-  const d = await api('/panel/resumen'), k = d.kpis, p = estado.yo.perfil;
+  const dias = [7, 30, 90, 365].includes(Number(q?.get('dias'))) ? Number(q.get('dias')) : 30;
+  const d = await api('/panel/resumen?dias=' + dias), k = d.kpis, p = estado.yo.perfil;
+  const periodo = PERIODOS.find(x => x[0] === dias)[1];
   const delta = (a, b) => { if (!b) return ''; const v = Math.round((a - b) * 100 / b); return `<span class="chip ${v >= 0 ? 'salvia' : 'brasa'}" style="padding:5px 10px;font-size:12px;font-weight:600">${v >= 0 ? '+' : ''}${v}%</span>`; };
   const conv = k.visitas ? k.clics * 100 / k.visitas : 0, convPrev = k.visitas_prev ? k.clics_prev * 100 / k.visitas_prev : 0;
   const x = d.extras || {};
-  const kpi = (t, icono, valor, dl, osc, pie = 'Últimos 30 días') => `<div class="card kpi ${osc ? 'oscura' : ''}"><div class="row entre"><span class="row g8 peq neg ${osc ? '' : 'sua'}" ${osc ? 'style="color:var(--sand)"' : ''}><span class="redondo" style="width:34px;height:34px;border-radius:10px;border:0;background:var(--${osc ? 'brasa' : 'cream'})">${ic(icono, osc ? '#fff' : 'currentColor', 'width:17px;height:17px')}</span>${t}</span>${dl}</div><b>${valor}</b><span class="min ${osc ? '' : 'sua'}" ${osc ? 'style="color:var(--sand)"' : ''}>${pie}</span></div>`;
+  const kpi = (t, icono, valor, dl, osc, pie = periodo) => `<div class="card kpi ${osc ? 'oscura' : ''}"><div class="row entre"><span class="row g8 peq neg ${osc ? '' : 'sua'}" ${osc ? 'style="color:var(--sand)"' : ''}><span class="redondo" style="width:34px;height:34px;border-radius:10px;border:0;background:var(--${osc ? 'brasa' : 'cream'})">${ic(icono, osc ? '#fff' : 'currentColor', 'width:17px;height:17px')}</span>${t}</span>${dl}</div><b>${valor}</b><span class="min ${osc ? '' : 'sua'}" ${osc ? 'style="color:var(--sand)"' : ''}>${pie}</span></div>`;
   const maxMes = Math.max(1, ...d.ventas_por_mes.flatMap(m => [m.total, m.anterior]));
   const calor = {}; let maxCalor = 1;
   for (const c of d.heatmap) { calor[c.dia + '-' + c.franja] = c.clics; maxCalor = Math.max(maxCalor, c.clics); }
   const totalOrigen = d.origenes.reduce((s, o) => s + o.n, 0) || 1;
   const ORIGEN = { busqueda_ia: ['Búsqueda con IA', 'brasa'], para_ti: ['Recomendaciones “Para ti”', 'oro'], calendario: ['Recordatorios del calendario', 'salvia'], perfil: ['Visitas directas al perfil', 'char'], promo: ['Promociones', 'brasaD'] };
   return marco('#/panel', `
-    ${titulo(`Hola, ${esc(p.nombre)}.<br><span class="serif">así va tu negocio.</span>`, '', `<span class="chip borde" style="padding:12px 16px">${ic('cal')}Últimos 30 días</span>${nuevoBtn}`)}
+    ${titulo(`Hola, ${esc(p.nombre)}.<br><span class="serif">así va tu negocio.</span>`, '', `<label class="chip borde" style="padding:8px 14px;gap:8px">${ic('cal')}<select data-a-cambio="periodo" aria-label="Periodo" style="border:0;background:transparent;font:inherit;font-weight:600;cursor:pointer">${PERIODOS.map(([v, t]) => `<option value="${v}" ${v === dias ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${nuevoBtn}`)}
     <div class="grid c3" style="gap:16px">${kpi('Ventas confirmadas', 'chart', corto(k.ventas), delta(k.ventas, k.ventas_prev), 1)}${kpi('Clics a WhatsApp', 'msg', k.clics, delta(k.clics, k.clics_prev))}${kpi('Visitas al perfil', 'eye', k.visitas.toLocaleString('es-CO'), delta(k.visitas, k.visitas_prev))}${kpi('Conversión a contacto', 'up', num(conv.toFixed(1)) + '%', delta(conv, convPrev))}${kpi('Seguidores', 'heart', (x.seguidores || 0).toLocaleString('es-CO'), x.seguidores_nuevos ? `<span class="chip salvia" style="padding:5px 10px;font-size:12px;font-weight:600">+${x.seguidores_nuevos} en 30 días</span>` : '', 0, 'Clientes que siguen tu negocio')}${kpi('Calificación promedio', 'staro', x.resenas ? num(x.calificacion) + ' ★' : '—', '', 0, x.resenas ? `${x.resenas} ${x.resenas === 1 ? 'reseña' : 'reseñas'} en total` : 'Aún sin reseñas')}</div>
     <div class="row ini g16 dos">
       <div class="card col g20 crece"><div class="row entre ini envuelve g12"><div><h3 class="d4">Ventas por mes</h3><span class="peq sua">Contactos que marcaste como venta confirmada</span></div>
@@ -105,7 +108,7 @@ ruta('/panel', async () => {
       <div class="card col g16 crece"><div><h3 class="d4">¿Qué días y a qué hora te escriben?</h3><span class="peq sua">Clics a WhatsApp de las últimas 8 semanas</span></div>
         <div class="calor"><span></span>${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<span class="min sua neg centro">${x}</span>`).join('')}
           ${['Mañana', 'Mediodía', 'Tarde', 'Noche'].map((f, fi) => `<span class="min neg">${f}</span>` + [1, 2, 3, 4, 5, 6, 7].map(dia => { const v = calor[dia + '-' + fi] || 0; return `<div class="c" style="background:rgba(239,90,42,${(0.08 + 0.92 * v / maxCalor).toFixed(2)})" title="${v} clics">${v === maxCalor ? v : ''}</div>`; }).join('')).join('')}</div></div>
-      <div class="card col g12 crece"><div class="row entre"><div><h3 class="d4">Productos más vendidos</h3><span class="peq sua">Últimos 30 días</span></div><a class="peq neg" style="color:var(--brasa)" href="#/panel/productos">Ver inventario →</a></div>
+      <div class="card col g12 crece"><div class="row entre"><div><h3 class="d4">Productos más vendidos</h3><span class="peq sua">${periodo}</span></div><a class="peq neg" style="color:var(--brasa)" href="#/panel/productos">Ver inventario →</a></div>
         ${d.top_productos.length ? d.top_productos.map(t => { const v = t.ingresos_prev ? Math.round((t.ingresos - t.ingresos_prev) * 100 / t.ingresos_prev) : null; return `<div class="row g12">${th(t.imagen)}<div class="crece"><b style="font-size:14px">${esc(t.nombre)}</b><div class="peq sua">${t.unidades} ${t.unidades === 1 ? 'unidad' : 'unidades'}</div></div><b style="font-size:14px">${corto(t.ingresos)}</b>${v == null ? '' : `<span class="chip ${v >= 0 ? 'salvia' : 'brasa'}" style="padding:5px 9px;font-size:12px;width:58px;justify-content:center">${v >= 0 ? '+' : ''}${v}%</span>`}</div>`; }).join('')
           : '<span class="sua peq">Aún no hay ventas confirmadas. Marca tus contactos como venta en “Contactos y pedidos”.</span>'}</div>
     </div>
@@ -353,3 +356,9 @@ ruta('/panel/cuenta', async () => {
     <button class="btn btn-g" style="align-self:flex-start" data-a="salir">${ic('salir')}Cerrar sesión</button>`);
 });
 formularios['perfil-emp'] = async (f, d) => { await api('/auth/perfil', { metodo: 'PUT', cuerpo: d }); await cargarYo(); avisar('Datos guardados'); nucleo.repintar(); };
+
+// Cambiar el periodo de las estadísticas del resumen
+document.addEventListener('change', ev => {
+  const sel = ev.target.closest('select[data-a-cambio="periodo"]');
+  if (sel) ir('#/panel?dias=' + sel.value);
+});
