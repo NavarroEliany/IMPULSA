@@ -418,6 +418,10 @@ def _patron(w: str) -> re.Pattern:
     return re.compile(_raiz_patron(w))
 
 
+_BLANDAS = {"hombre", "hombres", "mujer", "mujeres", "dama", "damas", "caballero", "caballeros", "niño", "niños",
+            "niña", "niñas", "unisex", "masculino", "femenino", "chico", "chica"}
+
+
 def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> list:
     """Quita lo que la búsqueda por palabras trajo por coincidencias sueltas.
 
@@ -427,9 +431,13 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
     - trae un sinónimo que agregó la IA (en el nombre o en las etiquetas) y es del mismo rubro.
     """
     nuc = _significativas(nucleo)
+    # Para quién es ("hombre", "niña"…) ordena los resultados pero no obliga: un buzo sin la palabra
+    # "hombre" en el nombre sigue siendo un buzo.
+    blandas = [w for w in nuc if w in _BLANDAS]
+    nuc = [w for w in nuc if w not in _BLANDAS] or nuc
     if not resultados or not nuc:
         return resultados
-    sin = [w for w in _significativas(sinonimos) if w not in nuc]
+    sin = [w for w in _significativas(sinonimos) if w not in nuc and w not in _BLANDAS and w not in blandas]
     p_nuc, p_sin = [_patron(w) for w in nuc], [_patron(w) for w in sin]
 
     def textos(p):
@@ -442,8 +450,7 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
         nombre, resto = textos(p)
         en_nombre = sum(1 for r in p_nuc if r.search(nombre))
         en_todo = sum(1 for r in p_nuc if r.search(nombre) or r.search(resto))
-        etq = _plano(" ".join(p.get("etiquetas") or []))
-        sin_nombre = 2 if any(r.search(nombre) for r in p_sin) else (1 if any(r.search(etq) for r in p_sin) else 0)
+        sin_nombre = 2 if any(r.search(nombre) for r in p_sin) else 0
         info.append((p, en_nombre, en_todo, sin_nombre))
 
     total = len(p_nuc)
@@ -463,6 +470,9 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
                if not (en_nombre == total or (en_todo == total and mismo(p))) and sin_nombre and mismo(p)]
     # Lo que coincide con lo que escribió el cliente (o su equivalente) va primero; lo que solo trae un
     # sinónimo que agregó la IA se muestra únicamente si lo exacto es poco.
+    if blandas:
+        p_bl = [_patron(w) for w in blandas]
+        fuertes.sort(key=lambda p: -sum(1 for r in p_bl if r.search(_plano(p.get("nombre") or ""))))
     return fuertes if len(fuertes) >= 6 else fuertes + debiles
 
 
