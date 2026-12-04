@@ -412,7 +412,9 @@ def ampliar_consulta(palabras: str) -> str:
 def _patron(w: str) -> re.Pattern:
     grupo = next((g for g in _EQUIVALENTES if w in g), None)
     if grupo:
-        return re.compile("|".join(sorted({_raiz_patron(x) for x in grupo})))
+        # En los grupos cada palabra cuenta completa (con o sin plural): "pola" no debe encontrar "polarizadas".
+        alts = sorted({re.escape(x[:-1] if x.endswith("s") and len(x) > 3 else x) for x in grupo})
+        return re.compile(rf"\b(?:{'|'.join(alts)})(?:s|es)?\b")
     return re.compile(_raiz_patron(w))
 
 
@@ -440,7 +442,8 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
         nombre, resto = textos(p)
         en_nombre = sum(1 for r in p_nuc if r.search(nombre))
         en_todo = sum(1 for r in p_nuc if r.search(nombre) or r.search(resto))
-        sin_nombre = 2 if any(r.search(nombre) for r in p_sin) else (1 if any(r.search(resto) for r in p_sin) else 0)
+        etq = _plano(" ".join(p.get("etiquetas") or []))
+        sin_nombre = 2 if any(r.search(nombre) for r in p_sin) else (1 if any(r.search(etq) for r in p_sin) else 0)
         info.append((p, en_nombre, en_todo, sin_nombre))
 
     total = len(p_nuc)
@@ -455,8 +458,12 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
     if not rubros:
         rubros = {p.get("categoria_id") for p, en_nombre, _, _ in info if en_nombre > 0}
     mismo = (lambda p: p.get("categoria_id") in rubros) if rubros else (lambda p: True)
-    return [p for p, en_nombre, en_todo, sin_nombre in info
-            if en_nombre == total or ((en_todo == total or sin_nombre) and mismo(p))]
+    fuertes = [p for p, en_nombre, en_todo, _ in info if en_nombre == total or (en_todo == total and mismo(p))]
+    debiles = [p for p, en_nombre, en_todo, sin_nombre in info
+               if not (en_nombre == total or (en_todo == total and mismo(p))) and sin_nombre and mismo(p)]
+    # Lo que coincide con lo que escribió el cliente (o su equivalente) va primero; lo que solo trae un
+    # sinónimo que agregó la IA se muestra únicamente si lo exacto es poco.
+    return fuertes if len(fuertes) >= 6 else fuertes + debiles
 
 
 def terminos_faltantes(palabras: str, resultados: list) -> list:
