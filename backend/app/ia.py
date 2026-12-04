@@ -302,13 +302,34 @@ def _significativas(palabras: str) -> list:
     return out
 
 
-def _patron(w: str) -> re.Pattern:
-    # Palabras cortas: palabra completa (evita que "pan" encuentre "pantalla" o "uñas" encuentre "una").
+# Palabras que la gente (o Gemini al describir una foto) usa para lo mismo que escribe el emprendedor.
+_EQUIVALENTES = [
+    {"osito", "ositos", "oso", "osos", "peluche", "peluches"},
+    {"bouquet", "buque", "ramo", "ramos", "ramillete", "buchon"},
+    {"flor", "flores", "floral", "florales"},
+    {"birrete", "toga", "grado", "grados", "graduacion", "graduado", "graduada"},
+    {"torta", "tortas", "pastel", "ponque", "bizcocho"},
+    {"tenis", "zapatillas", "sneakers"},
+    {"camiseta", "camisetas", "polo", "franela"},
+    {"celular", "telefono", "smartphone"},
+    {"computador", "portatil", "laptop", "pc"},
+    {"perfume", "fragancia", "locion"},
+]
+
+
+def _raiz_patron(w: str) -> str:
     if len(w) <= 4:
         base = w[:-1] if w.endswith("s") and len(w) > 3 else w
-        return re.compile(rf"\b{re.escape(base)}(?:s|es)?\b")
+        return rf"\b{re.escape(base)}(?:s|es)?\b"
     raiz = w[:5] if len(w) > 5 else w.rstrip("s")
-    return re.compile(rf"\b{re.escape(raiz)}")
+    return rf"\b{re.escape(raiz)}"
+
+
+def _patron(w: str) -> re.Pattern:
+    grupo = next((g for g in _EQUIVALENTES if w in g), None)
+    if grupo:
+        return re.compile("|".join(sorted({_raiz_patron(x) for x in grupo})))
+    return re.compile(_raiz_patron(w))
 
 
 def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> list:
@@ -365,8 +386,8 @@ def terminos_faltantes(palabras: str, resultados: list) -> list:
         if len(w) < 4 or w in _GENERICAS or any(re.fullmatch(pt, w) for pt, *_ in _PARA) \
                 or any(re.match(pt, w) for pt, _ in _OCASION_PALABRAS):
             continue
-        raiz = w[:5] if len(w) > 5 else w.rstrip("s")
-        if not any(re.search(rf"\b{re.escape(raiz)}", t) for t in textos):
+        pat = _patron(w)
+        if not any(pat.search(t) for t in textos):
             faltan.append(w)
     return faltan
 
