@@ -465,9 +465,17 @@ def filtrar_relevantes(resultados: list, nucleo: str, sinonimos: str = "") -> li
     if not rubros:
         rubros = {p.get("categoria_id") for p, en_nombre, _, _ in info if en_nombre > 0}
     mismo = (lambda p: p.get("categoria_id") in rubros) if rubros else (lambda p: True)
-    fuertes = [p for p, en_nombre, en_todo, _ in info if en_nombre == total or (en_todo == total and mismo(p))]
+    # La categoría también cuenta: "ropa" trae todo lo de "Ropa y accesorios", no solo "Ropa para perro".
+    def en_categoria(p):
+        cat = _plano(p.get("categoria") or "")
+        return bool(cat) and all(r.search(cat) for r in p_nuc)
+    rubros |= {p.get("categoria_id") for p, *_ in info if en_categoria(p)}
+
+    def fuerte(p, en_nombre, en_todo):
+        return en_nombre == total or en_categoria(p) or (en_todo == total and mismo(p))
+    fuertes = [p for p, en_nombre, en_todo, _ in info if fuerte(p, en_nombre, en_todo)]
     debiles = [p for p, en_nombre, en_todo, sin_nombre in info
-               if not (en_nombre == total or (en_todo == total and mismo(p))) and sin_nombre and mismo(p)]
+               if not fuerte(p, en_nombre, en_todo) and sin_nombre and mismo(p)]
     # Lo que coincide con lo que escribió el cliente (o su equivalente) va primero; lo que solo trae un
     # sinónimo que agregó la IA se muestra únicamente si lo exacto es poco.
     if blandas:
