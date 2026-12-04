@@ -304,16 +304,90 @@ def _significativas(palabras: str) -> list:
 
 # Palabras que la gente (o Gemini al describir una foto) usa para lo mismo que escribe el emprendedor.
 _EQUIVALENTES = [
-    {"osito", "ositos", "oso", "osos", "peluche", "peluches"},
+    # regalos y detalles
+    {"osito", "ositos", "oso", "osos", "peluche", "peluches", "muñeco", "muñecos"},
     {"bouquet", "buque", "ramo", "ramos", "ramillete", "buchon"},
-    {"flor", "flores", "floral", "florales"},
+    {"flor", "flores", "floral", "florales", "rosas", "girasoles"},
     {"birrete", "toga", "grado", "grados", "graduacion", "graduado", "graduada"},
-    {"torta", "tortas", "pastel", "ponque", "bizcocho"},
+    {"detalle", "detalles", "regalo", "regalos", "obsequio", "sorpresa"},
+    {"anchetas", "ancheta", "canasta", "cesta"},
+    {"globo", "globos", "bombas", "bomba"},
+    {"tarjeta", "tarjetas", "postal"},
+    {"taza", "tazas", "mug", "pocillo", "pocillos"},
+    {"amigurumi", "amigurumis", "tejido", "tejidos", "crochet"},
+    # comida y bebida
+    {"torta", "tortas", "pastel", "pasteles", "ponque", "bizcocho", "cake"},
+    {"postre", "postres", "dulce", "dulces", "golosinas", "mecato"},
+    {"galleta", "galletas", "cookies"},
+    {"cafe", "tinto", "capuchino", "expreso"},
+    {"jugo", "jugos", "batido", "batidos", "malteada", "malteadas", "smoothie"},
+    {"hamburguesa", "hamburguesas", "burger"},
+    {"perro", "perros", "hotdog"},
+    {"pizza", "pizzas"},
+    {"almuerzo", "almuerzos", "corrientazo", "ejecutivo", "menu"},
+    {"desayuno", "desayunos"},
+    {"cerveza", "cervezas", "pola", "polas", "birra"},
+    {"aguardiente", "guaro", "licor", "licores", "trago", "tragos"},
+    {"pescado", "pescados", "mojarra", "mariscos", "camarones"},
+    {"pollo", "pollos", "alitas", "broaster"},
+    {"arepa", "arepas"},
+    # ropa y calzado
     {"tenis", "zapatillas", "sneakers"},
-    {"camiseta", "camisetas", "polo", "franela"},
-    {"celular", "telefono", "smartphone"},
-    {"computador", "portatil", "laptop", "pc"},
-    {"perfume", "fragancia", "locion"},
+    {"zapato", "zapatos", "calzado"},
+    {"sandalias", "chanclas", "chancletas"},
+    {"camiseta", "camisetas", "polo", "franela", "camisa", "camisas"},
+    {"blusa", "blusas", "top", "tops"},
+    {"pantalon", "pantalones", "jean", "jeans", "bluyin", "bluyines"},
+    {"chaqueta", "chaquetas", "saco", "sacos", "buzo", "buzos", "sudadera", "chamarra", "hoodie"},
+    {"vestido", "vestidos"},
+    {"short", "shorts", "pantaloneta", "pantalonetas", "bermuda", "bermudas"},
+    {"medias", "calcetines"},
+    {"gorra", "gorras", "cachucha", "cachuchas", "sombrero", "sombreros"},
+    {"bolso", "bolsos", "cartera", "carteras", "mochila", "mochilas", "morral", "morrales"},
+    {"pijama", "pijamas", "piyama"},
+    {"brasier", "brassier", "sosten", "lenceria"},
+    # belleza y cuidado
+    {"perfume", "perfumes", "fragancia", "fragancias", "locion", "lociones", "colonia"},
+    {"maquillaje", "makeup", "cosmeticos"},
+    {"labial", "labiales", "pintalabios", "gloss"},
+    {"pestañina", "mascara", "rimel"},
+    {"base", "bases", "foundation"},
+    {"bloqueador", "protector", "sunblock", "sunscreen"},
+    {"crema", "cremas", "hidratante"},
+    {"shampoo", "champu", "champo"},
+    {"uñas", "manicure", "pedicure", "esmalte", "esmaltes"},
+    {"cabello", "pelo", "peluqueria", "peinado"},
+    {"barberia", "barbero", "barba"},
+    {"masaje", "masajes", "spa"},
+    # tecnología
+    {"celular", "celulares", "telefono", "telefonos", "smartphone", "movil", "iphone"},
+    {"computador", "computadores", "portatil", "portatiles", "laptop", "pc"},
+    {"audifonos", "auriculares", "headphones", "diadema"},
+    {"cargador", "cargadores", "cable", "cables"},
+    {"parlante", "parlantes", "bafle", "bocina", "altavoz"},
+    {"reloj", "relojes", "smartwatch"},
+    # hogar y otros
+    {"mueble", "muebles", "sofa", "sofas", "sillon"},
+    {"cama", "camas", "colchon", "colchones"},
+    {"lampara", "lamparas", "luz", "luces"},
+    {"cuadro", "cuadros", "pintura", "pinturas"},
+    {"vela", "velas", "velon"},
+    {"matera", "materas", "maceta", "macetas", "planta", "plantas"},
+    {"moto", "motos", "motocicleta"},
+    {"bici", "bicicleta", "bicicletas", "cicla", "ciclas"},
+    {"carro", "carros", "auto", "vehiculo", "vehiculos", "camioneta"},
+    {"lavado", "lavadero", "lavar"},
+    {"mascota", "mascotas", "perrito", "gatito", "canino", "felino"},
+    {"juguete", "juguetes", "jugueteria"},
+    {"bebe", "bebes", "recien", "infantil"},
+    {"clase", "clases", "curso", "cursos", "taller", "talleres"},
+    {"anillo", "anillos", "argolla", "argollas", "sortija"},
+    {"collar", "collares", "cadena", "cadenas", "gargantilla"},
+    {"aretes", "arete", "topos", "candongas", "pendientes"},
+    {"pulsera", "pulseras", "manilla", "manillas", "brazalete"},
+    {"lentes", "gafas", "anteojos"},
+    {"fotografia", "fotos", "fotografo"},
+    {"decoracion", "decorar", "decoraciones"},
 ]
 
 
@@ -323,6 +397,16 @@ def _raiz_patron(w: str) -> str:
         return rf"\b{re.escape(base)}(?:s|es)?\b"
     raiz = w[:5] if len(w) > 5 else w.rstrip("s")
     return rf"\b{re.escape(raiz)}"
+
+
+def ampliar_consulta(palabras: str) -> str:
+    """Agrega a la búsqueda las palabras equivalentes ("osito" también busca "peluche")."""
+    extra = []
+    for w in _plano(palabras or "").split():
+        for g in _EQUIVALENTES:
+            if w in g:
+                extra += [x for x in sorted(g) if x != w and " " not in x and x not in extra]
+    return (palabras + " " + " ".join(extra[:25])).strip() if extra else palabras
 
 
 def _patron(w: str) -> re.Pattern:

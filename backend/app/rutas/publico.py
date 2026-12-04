@@ -101,6 +101,13 @@ async def _buscar(d: Busqueda, token: Optional[str], f: Optional[dict] = None, r
         nucleo = ia.interpretar_local(consulta)["palabras"] if consulta else f["palabras"]
         # La búsqueda por palabras trae coincidencias sueltas ("pan" en "pantalla", "esmaltado" en una taza).
         resultados = ia.filtrar_relevantes(resultados, nucleo, f["palabras"])
+        # Si con las palabras exactas sale poco, se busca también con sus equivalentes
+        # ("osito" encuentra "peluche", "chaqueta" encuentra "saco"), después de lo exacto.
+        ampliadas = ia.ampliar_consulta(f["palabras"])
+        if len(resultados) < 12 and ampliadas != f["palabras"]:
+            vistos = {p["id"] for p in resultados}
+            extra = ia.filtrar_relevantes(await consulta_bd(ampliadas, f["precio_max"]), nucleo, f["palabras"])
+            resultados += [p for p in extra if p["id"] not in vistos]
         # Búsqueda por significado: entiende sinónimos y encuentra lo más parecido aunque no coincidan las palabras.
         vec = await ia.vector(f["palabras"])
         semantica = []
